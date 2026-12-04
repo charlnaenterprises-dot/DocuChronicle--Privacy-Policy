@@ -3,78 +3,2145 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy — DocuChronicle</title>
+    <title>DocuChronicle — Multi-Page PDF Chronological Data Extractor</title>
+    
+    <!-- Google Fonts: Inter -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- PDF.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    
+    <!-- jsPDF CDN (Used ONLY to generate a realistic multi-page sample PDF in-browser for instant testing) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <!-- SheetJS (xlsx) CDN for genuine Excel (.xlsx) workbook export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+    <!-- pdf-lib CDN (for lossless extraction & splitting of individual pages from the uploaded PDF) -->
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+    <!-- JSZip CDN (for packaging split PDFs into a single ZIP archive with monthly sub-folders) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <!-- Google Identity Services (for authenticating & uploading directly to Google Drive Folder ID) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+
     <style>
-        body { font-family: 'Inter', sans-serif; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-results-area, #printable-results-area * {
+                visibility: visible;
+            }
+            #printable-results-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
-    <main class="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 space-y-6">
-            <header class="border-b border-slate-200 pb-6">
-                <span class="inline-block text-xs font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full mb-3">
-                    Legal &amp; Data Privacy
-                </span>
-                <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Privacy Policy for DocuChronicle</h1>
-                <p class="text-sm text-slate-500 mt-2">Effective Date: December 2, 2026</p>
-            </header>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
 
-            <section class="space-y-3 text-sm leading-relaxed text-slate-700">
-                <h2 class="text-base font-bold text-slate-900">1. Overview &amp; Local-First Architecture</h2>
-                <p>
-                    <strong>DocuChronicle</strong> ("the Application") is a browser-based utility designed to extract structured data from multi-page PDF documents into chronological tables and split individual PDF files. We respect your privacy and built the Application so that PDF parsing, text extraction, and file splitting occur locally inside your web browser.
-                </p>
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                    <i class="fa-solid fa-file-lines text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">DocuChronicle</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Multi-Page PDF Chronological Data Extractor</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btn-load-sample" type="button" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Load Sample Multi-Page PDF</span>
+                </button>
+                <button id="btn-reset-all" type="button" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition cursor-pointer" title="Reset workspace">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span class="hidden md:inline ml-1">Reset</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notification Banner -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+        <!-- Top Configuration Grid: Step 1 (Upload & Page Filter) + Step 2 (Exact PDF Column Headers) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 no-print">
+
+            <!-- Left Column: PDF Upload & Page Relevance Filter (5 cols) -->
+            <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-5">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                            <i class="fa-solid fa-1"></i> Source PDF Document
+                        </span>
+                        <span id="pdf-page-badge" class="hidden text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                            0 Pages Loaded
+                        </span>
+                    </div>
+
+                    <!-- Drag and Drop Upload Zone -->
+                    <div id="drop-zone" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50/70 hover:bg-indigo-50/30 rounded-2xl p-6 text-center transition cursor-pointer group">
+                        <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" class="hidden">
+                        <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 shadow-xs mx-auto flex items-center justify-center text-indigo-600 group-hover:scale-105 transition mb-3">
+                            <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-800" id="drop-zone-title">Drop your multi-page PDF here</p>
+                        <p class="text-xs text-slate-500 mt-1" id="drop-zone-subtitle">or click to browse a .pdf file (processed 100% locally in browser)</p>
+                    </div>
+
+                    <!-- Page Filtering & Relevance Rules -->
+                    <div class="pt-2 border-t border-slate-100 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                                <i class="fa-solid fa-filter text-slate-400"></i> Target Pages
+                            </label>
+                            <span id="matched-pages-badge" class="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md hidden">
+                                0 pages matched
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="page-parity-filter" class="block text-xs font-medium text-slate-700 mb-1">Odd / Even Page Filter</label>
+                                <select id="page-parity-filter" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-medium text-slate-800">
+                                    <option value="all">All Pages (Odd &amp; Even)</option>
+                                    <option value="odd">Odd Pages Only (1, 3, 5...)</option>
+                                    <option value="even">Even Pages Only (2, 4, 6...)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="page-range-input" class="block text-xs font-medium text-slate-700 mb-1">Page Range (Optional)</label>
+                                <input type="text" id="page-range-input" placeholder="e.g., 1-10 or 2,4,6" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="required-keyword-input" class="block text-xs font-medium text-slate-700 mb-1">Required Page Keyword (Optional)</label>
+                            <input type="text" id="required-keyword-input" placeholder="e.g., Policy Schedule" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                        <p class="text-[11px] text-slate-400">Filter by odd/even page numbers, range, or keyword to skip cover/summary pages.</p>
+                    </div>
+                </div>
+
+                <!-- Chronological Ordering & Extraction Engine Selector -->
+                <div class="pt-4 border-t border-slate-100 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="sort-order-select" class="block text-xs font-medium text-slate-700 mb-1">Chronological Order</label>
+                            <select id="sort-order-select" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="asc">Oldest to Newest (Chronological)</option>
+                                <option value="desc">Newest to Oldest (Reverse)</option>
+                                <option value="page">Original PDF Page Order</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="extraction-mode-select" class="block text-xs font-medium text-slate-700 mb-1">Extraction Mode</label>
+                            <select id="extraction-mode-select" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="rule">Smart Label-Value Rules (Instant)</option>
+                                <option value="ai">Gemini AI Smart Extraction</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Optional Gemini API Key Input (shown when AI mode is selected) -->
+                    <div id="ai-key-panel" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-2">
+                        <label for="gemini-api-key" class="block text-xs font-semibold text-indigo-900">Gemini API Key (for unstructured PDF layouts)</label>
+                        <input type="password" id="gemini-api-key" placeholder="Paste Gemini API key (AIza...)" class="w-full px-3 py-1.5 text-xs rounded-lg border border-indigo-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <p class="text-[11px] text-indigo-700">Your key stays in memory only and calls Gemini directly from your browser.</p>
+                    </div>
+                </div>
             </section>
 
-            <section class="space-y-3 text-sm leading-relaxed text-slate-700">
-                <h2 class="text-base font-bold text-slate-900">2. Information We Access &amp; How It Is Used</h2>
-                <ul class="list-disc pl-5 space-y-2">
-                    <li>
-                        <strong>PDF Documents:</strong> Any PDF files you upload are processed entirely in your browser's local memory. We do not upload, store, or retain your PDF documents on any external application server.
-                    </li>
-                    <li>
-                        <strong>Browser Local Storage:</strong> Your configured column headers and extraction preferences are saved locally in your browser (<code>localStorage</code>) solely to preserve your settings between sessions.
-                    </li>
-                    <li>
-                        <strong>Google Drive Integration (Optional):</strong> If you choose to connect your Google account to save split PDF documents, DocuChronicle requests the minimal <code>https://www.googleapis.com/auth/drive.file</code> scope. This permission is used exclusively to upload the split PDF files you explicitly initiate into your designated Google Drive folder. We do not read, modify, or delete any other files in your Google Drive.
-                    </li>
-                    <li>
-                        <strong>Optional Gemini AI Mode:</strong> If you voluntarily provide your own Gemini API key and select AI extraction mode, extracted page text is transmitted directly from your browser to Google's Gemini API using your credentials.
-                    </li>
-                </ul>
-            </section>
+            <!-- Right Column: Exact PDF Field Labels -> Table Column Headers (7 cols) -->
+            <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-5">
+                <div class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                            <i class="fa-solid fa-2"></i> Exact PDF Labels (Column Headers)
+                        </span>
+                        <span class="text-xs text-slate-500">Labels match PDF text &amp; form your table columns</span>
+                    </div>
 
-            <section class="space-y-3 text-sm leading-relaxed text-slate-700">
-                <h2 class="text-base font-bold text-slate-900">3. Google API Services User Data Policy Compliance</h2>
-                <p>
-                    DocuChronicle's use and transfer to any other app of information received from Google APIs will adhere to the
-                    <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline hover:text-indigo-800">Google API Services User Data Policy</a>,
-                    including the Limited Use requirements. OAuth access tokens are held temporarily in browser memory during your active session and are never transmitted to or stored on third-party servers.
-                </p>
-            </section>
+                    <!-- Add New Field Form -->
+                    <form id="add-field-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                        <div class="sm:col-span-4">
+                            <label for="new-field-label" class="sr-only">Exact PDF Label</label>
+                            <input type="text" id="new-field-label" placeholder="Exact PDF label (e.g., Total Amount Due)" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label for="new-field-type" class="sr-only">Field Type</label>
+                            <select id="new-field-type" class="w-full px-2.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="text">Text / ID</option>
+                                <option value="date">Date (Chronology Key)</option>
+                                <option value="currency">Currency / Number</option>
+                                <option value="formula">Calculated Formula</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label for="new-field-position" class="sr-only">Value Position</label>
+                            <select id="new-field-position" class="w-full px-2.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" title="Where the value is located relative to the label on the PDF">
+                                <option value="below">Line Below Label</option>
+                                <option value="same_line">Same Line (Right)</option>
+                                <option value="auto">Auto (Same / Below)</option>
+                            </select>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <button type="submit" class="w-full h-full px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                <i class="fa-solid fa-plus"></i> Add
+                            </button>
+                        </div>
+                    </form>
 
-            <section class="space-y-3 text-sm leading-relaxed text-slate-700">
-                <h2 class="text-base font-bold text-slate-900">4. Data Sharing &amp; Retention</h2>
-                <p>
-                    We do not sell, rent, trade, or share your personal data, document contents, or Google user data with any third parties. Because processing happens client-side in your browser, closing or refreshing the browser tab clears all loaded document data and active session tokens.
-                </p>
-            </section>
+                    <!-- Active Fields List -->
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+                            <span>Configured Columns (<span id="field-count">0</span>)</span>
+                            <div class="flex items-center gap-2.5">
+                                <button type="button" id="btn-set-default-columns" class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition cursor-pointer" title="Save the current configured columns as your default column headers">
+                                    <i class="fa-solid fa-bookmark mr-1"></i>Set as Default
+                                </button>
+                                <button type="button" id="btn-restore-default-columns" class="text-[11px] font-medium text-indigo-600 hover:text-indigo-800 hover:underline cursor-pointer" title="Restore factory default column headers">
+                                    Restore Defaults
+                                </button>
+                            </div>
+                        </div>
+                        <div id="fields-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                            <!-- Field items rendered dynamically -->
+                        </div>
+                    </div>
+                </div>
 
-            <section class="space-y-3 text-sm leading-relaxed text-slate-700">
-                <h2 class="text-base font-bold text-slate-900">5. Revoking Access &amp; Contact</h2>
-                <p>
-                    You may revoke DocuChronicle's access to your Google Drive at any time via your
-                    <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline hover:text-indigo-800">Google Account Security &amp; Permissions</a> page.
-                </p>
-                <p>
-                    If you have any questions about this Privacy Policy, please contact the application administrator at your registered developer support email address.
-                </p>
+                <!-- Primary Action Bar -->
+                <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="text-xs text-slate-500 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-indigo-500"></i>
+                        <span>Outputs to an interactive web table &amp; Excel (.xlsx) — no server upload.</span>
+                    </div>
+                    <button id="btn-extract" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Extract Chronological Table</span>
+                    </button>
+                </div>
             </section>
         </div>
+
+        <!-- Results Section: Interactive Chronological Web Table -->
+        <section id="printable-results-area" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Table Toolbar -->
+            <div class="p-4 sm:p-6 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2.5">
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Extracted Chronological Records</h2>
+                        <span id="row-count-badge" class="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">0 rows</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5" id="results-subtitle">Upload a PDF and click "Extract Chronological Table" to populate rows ordered by date.</p>
+                </div>
+
+                <!-- Table Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2 no-print">
+                    <div class="relative flex-1 sm:flex-initial">
+                        <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="table-search-input" placeholder="Filter rows..." class="w-full sm:w-44 pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <button id="btn-copy-table" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer" title="Copy formatted table to clipboard">
+                        <i class="fa-regular fa-copy text-indigo-600"></i> Copy Table
+                    </button>
+
+                    <button id="btn-copy-markdown" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer" title="Copy as Markdown table">
+                        <i class="fa-brands fa-markdown text-slate-600"></i> Markdown
+                    </button>
+
+                    <button id="btn-export-json" type="button" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer" title="Download structured JSON">
+                        <i class="fa-solid fa-code text-slate-600"></i> JSON
+                    </button>
+
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600 cursor-pointer select-none" title="Include the PDF Page number column in the downloaded Excel file">
+                        <input type="checkbox" id="chk-excel-include-page" checked class="rounded text-emerald-600 focus:ring-emerald-500">
+                        <span>Include Page #</span>
+                    </label>
+
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600 cursor-pointer select-none" title="Divide extracted records into separate monthly tabs (e.g. Jan 2027, Feb 2027) when dates span multiple months">
+                        <input type="checkbox" id="chk-excel-split-months" checked class="rounded text-emerald-600 focus:ring-emerald-500">
+                        <span>Split by Month Sheets</span>
+                    </label>
+
+                    <button id="btn-export-excel" type="button" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer" title="Download as Microsoft Excel (.xlsx) spreadsheet">
+                        <i class="fa-solid fa-file-excel"></i> Download Excel (.xlsx)
+                    </button>
+
+                    <button id="btn-open-drive-modal" type="button" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-sm inline-flex items-center gap-1.5 cursor-pointer" title="Split individual PDFs by Insured & Policy Number and save to Google Drive">
+                        <i class="fa-brands fa-google-drive"></i> Split &amp; Save to Drive
+                    </button>
+
+                    <button id="btn-print-table" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer" title="Print or Save Table View">
+                        <i class="fa-solid fa-print"></i> Print View
+                    </button>
+                </div>
+            </div>
+
+            <!-- Responsive Table Container -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse" id="results-table">
+                    <thead>
+                        <tr id="results-table-head" class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                            <!-- Dynamic Column Headers matching exact PDF labels -->
+                        </tr>
+                    </thead>
+                    <tbody id="results-table-body" class="divide-y divide-slate-200 text-sm text-slate-800">
+                        <!-- Empty State Placeholder -->
+                        <tr>
+                            <td colspan="6" class="py-16 px-4 text-center">
+                                <div class="max-w-md mx-auto space-y-3">
+                                    <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                                        <i class="fa-solid fa-table-list text-xl"></i>
+                                    </div>
+                                    <h3 class="text-sm font-semibold text-slate-800">No Extracted Data Yet</h3>
+                                    <p class="text-xs text-slate-500 leading-relaxed">
+                                        Upload a multi-page PDF document (or click <strong>Load Sample Multi-Page PDF</strong> in the top bar) to extract fields into chronological rows.
+                                    </p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
     </main>
+
+    <!-- Raw PDF Page Text Inspector Modal -->
+    <div id="inspector-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold" id="inspector-page-badge">Page 1</span>
+                    <h3 class="text-sm font-bold text-slate-900">Raw Extracted PDF Page Text</h3>
+                </div>
+                <button id="btn-close-inspector" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto bg-slate-50 flex-1">
+                <p class="text-xs text-slate-500 mb-2">Verify exact field spellings from this page to use as column headers:</p>
+                <pre id="inspector-raw-text" class="text-xs font-mono text-slate-800 bg-white p-4 rounded-xl border border-slate-200 whitespace-pre-wrap leading-relaxed"></pre>
+            </div>
+            <div class="px-5 py-3 border-t border-slate-200 bg-white flex justify-end">
+                <button id="btn-close-inspector-footer" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 transition cursor-pointer">Close Inspector</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Split & Save Individual PDFs to Google Drive Modal -->
+    <div id="drive-split-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+                        <i class="fa-brands fa-google-drive text-base"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-bold text-slate-900">Split Individual PDFs &amp; Save to Google Drive</h3>
+                        <p class="text-xs text-slate-500">Groups pages by unique <strong>Insured Name + Policy Number</strong> &amp; saves as <code>[YEAR] Renewal Notice-[RISK ID] [INSURED].pdf</code></p>
+                    </div>
+                </div>
+                <button id="btn-close-drive-modal" type="button" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 flex items-center justify-center transition cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 overflow-y-auto space-y-5 flex-1">
+                <!-- Destination Folder & Auth Configuration -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 bg-blue-50/60 border border-blue-200 rounded-2xl p-4">
+                    <div class="md:col-span-5">
+                        <label for="drive-folder-id" class="block text-xs font-semibold text-slate-800 mb-1">Target Google Drive Folder ID</label>
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" id="drive-folder-id" value="1FeiahtytdUSIDrPBPmk_LmL4WvXEA_OD" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-blue-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <a id="drive-folder-link" href="https://drive.google.com/drive/folders/1FeiahtytdUSIDrPBPmk_LmL4WvXEA_OD" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 text-xs shrink-0" title="Open target folder in Google Drive">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-4">
+                        <label for="drive-client-id" class="block text-xs font-semibold text-slate-800 mb-1">Google OAuth Client ID (for direct upload)</label>
+                        <input type="text" id="drive-client-id" placeholder="123456-abc.apps.googleusercontent.com" class="w-full px-3 py-2 text-xs rounded-xl border border-blue-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+
+                    <div class="md:col-span-3 flex flex-col justify-end">
+                        <button id="btn-drive-connect" type="button" class="w-full px-3 py-2 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+                            <i class="fa-brands fa-google"></i>
+                            <span id="drive-auth-status">Connect Drive</span>
+                        </button>
+                    </div>
+
+                    <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-blue-200/70 text-[11px] text-blue-900">
+                        <span><i class="fa-solid fa-shield-halved mr-1"></i> Optional: Paste an OAuth Access Token directly if you already have one:</span>
+                        <input type="password" id="drive-access-token" placeholder="ya29.a0... (Bearer token with drive.file scope)" class="w-full sm:w-80 px-2.5 py-1 text-[11px] font-mono rounded-lg border border-blue-200 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <!-- Field Mapping for Naming Formula -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
+                    <div>
+                        <label for="map-insured-field" class="block text-[11px] font-semibold text-slate-600 mb-1">Insured Name Column</label>
+                        <select id="map-insured-field" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"></select>
+                    </div>
+                    <div>
+                        <label for="map-policy-field" class="block text-[11px] font-semibold text-slate-600 mb-1">Policy Number Column</label>
+                        <select id="map-policy-field" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"></select>
+                    </div>
+                    <div>
+                        <label for="map-renewal-field" class="block text-[11px] font-semibold text-slate-600 mb-1">Renewal / Effective Date Column</label>
+                        <select id="map-renewal-field" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"></select>
+                    </div>
+                    <div>
+                        <label for="map-risk-field" class="block text-[11px] font-semibold text-slate-600 mb-1">Risk ID / Reg No. Column</label>
+                        <select id="map-risk-field" class="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 bg-white"></select>
+                    </div>
+                </div>
+
+                <!-- Preview of Individual PDFs to Split -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                            Unique Documents Ready to Split (<span id="drive-doc-count">0</span>)
+                        </h4>
+                        <span class="text-[11px] text-slate-500">Pages sharing the same Insured + Policy Number are merged into 1 PDF</span>
+                    </div>
+                    <div class="border border-slate-200 rounded-xl overflow-x-auto max-h-64">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold sticky top-0">
+                                <tr>
+                                    <th class="py-2.5 px-3">Pages</th>
+                                    <th class="py-2.5 px-3">Month Sub-Folder</th>
+                                    <th class="py-2.5 px-3">Unique Key (Insured + Policy)</th>
+                                    <th class="py-2.5 px-3">Generated File Name (.pdf)</th>
+                                    <th class="py-2.5 px-3 text-right">Status / Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="drive-preview-tbody" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                <button id="btn-download-split-local" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold transition inline-flex items-center gap-2 cursor-pointer">
+                    <i class="fa-solid fa-file-zipper text-indigo-600"></i> Download Split PDFs (.zip by Month)
+                </button>
+                <div class="flex items-center gap-2">
+                    <button id="btn-close-drive-footer" type="button" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium transition cursor-pointer">Cancel</button>
+                    <button id="btn-upload-all-drive" type="button" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition inline-flex items-center gap-2 cursor-pointer">
+                        <i class="fa-brands fa-google-drive"></i>
+                        <span>Upload All to Google Drive Folder</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Configure PDF.js worker
+         */
+        if (typeof pdfjsLib !== 'undefined') {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        const DEFAULT_COLUMNS_STORAGE_KEY = 'docuchronicle_configured_columns_v3';
+
+        function getFactoryConfiguredColumns() {
+            return [
+                { id: 'f1', label: 'INSURED', pdfLabel: 'INSURED', type: 'text', position: 'below', customRegex: '' },
+                { id: 'f2', label: 'POLICY NO.', pdfLabel: 'POLICY NO.', type: 'text', position: 'same_line', customRegex: '' },
+                { id: 'f3', label: 'PRODUCT', pdfLabel: 'PRODUCT', type: 'text', position: 'auto', customRegex: '' },
+                { id: 'f4', label: 'Risk Id:', pdfLabel: 'Risk Id:', type: 'text', position: 'auto', customRegex: '' },
+                { id: 'f5', label: 'AGENCY', pdfLabel: 'AGENCY', type: 'text', position: 'below', customRegex: '' },
+                { id: 'f6', label: 'Cover Type', pdfLabel: 'Cover Type', type: 'text', position: 'auto', customRegex: '' },
+                { id: 'f7', label: 'Sum Insured/Limit of Liability', pdfLabel: 'Sum Insured/Limit of Liability', type: 'currency', position: 'below', customRegex: '' },
+                { id: 'f8', label: 'Total Amount Due', pdfLabel: 'Total Amount Due', type: 'currency', position: 'auto', customRegex: '' },
+                { id: 'f9', label: 'Premium Net of Levies', pdfLabel: 'Premium Net of Levies', type: 'formula', position: 'formula_net_premium', customRegex: '' },
+                { id: 'f10', label: 'Rate Applied', pdfLabel: 'Rate Applied', type: 'formula', position: 'formula_rate_applied', customRegex: '' }
+            ];
+        }
+
+        function getDefaultConfiguredColumns() {
+            try {
+                const saved = localStorage.getItem(DEFAULT_COLUMNS_STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                // Ignore storage access errors
+            }
+            return getFactoryConfiguredColumns();
+        }
+
+        function saveColumnsAsDefault() {
+            try {
+                localStorage.setItem(DEFAULT_COLUMNS_STORAGE_KEY, JSON.stringify(state.fields));
+                showToast('Saved current configured columns as your default.', 'success');
+            } catch (e) {
+                showToast('Unable to save default columns to browser storage.', 'error');
+            }
+        }
+
+        /**
+         * Application State
+         * Each field stores:
+         * - id: stable identifier for the column
+         * - label: displayed Table Column Heading (maintained as default unless user explicitly edits it)
+         * - pdfLabel: exact text label matched on the PDF page
+         */
+        const state = {
+            fileName: '',
+            pdfBytes: null,
+            pages: [],
+            fields: getDefaultConfiguredColumns(),
+            extractedRows: [],
+            searchQuery: '',
+            driveAccessToken: '',
+            splitDocuments: []
+        };
+
+        /**
+         * DOM Elements Cache
+         */
+        const els = {
+            dropZone: document.getElementById('drop-zone'),
+            fileInput: document.getElementById('pdf-file-input'),
+            dropZoneTitle: document.getElementById('drop-zone-title'),
+            dropZoneSubtitle: document.getElementById('drop-zone-subtitle'),
+            pdfPageBadge: document.getElementById('pdf-page-badge'),
+            matchedPagesBadge: document.getElementById('matched-pages-badge'),
+            pageParityFilter: document.getElementById('page-parity-filter'),
+            pageRangeInput: document.getElementById('page-range-input'),
+            requiredKeywordInput: document.getElementById('required-keyword-input'),
+            sortOrderSelect: document.getElementById('sort-order-select'),
+            extractionModeSelect: document.getElementById('extraction-mode-select'),
+            aiKeyPanel: document.getElementById('ai-key-panel'),
+            geminiApiKey: document.getElementById('gemini-api-key'),
+            addFieldForm: document.getElementById('add-field-form'),
+            newFieldLabel: document.getElementById('new-field-label'),
+            newFieldType: document.getElementById('new-field-type'),
+            newFieldPosition: document.getElementById('new-field-position'),
+            btnSetDefaultColumns: document.getElementById('btn-set-default-columns'),
+            btnRestoreDefaultColumns: document.getElementById('btn-restore-default-columns'),
+            fieldsList: document.getElementById('fields-list'),
+            fieldCount: document.getElementById('field-count'),
+            btnExtract: document.getElementById('btn-extract'),
+            btnLoadSample: document.getElementById('btn-load-sample'),
+            btnResetAll: document.getElementById('btn-reset-all'),
+            rowCountBadge: document.getElementById('row-count-badge'),
+            resultsSubtitle: document.getElementById('results-subtitle'),
+            tableSearchInput: document.getElementById('table-search-input'),
+            resultsTableHead: document.getElementById('results-table-head'),
+            resultsTableBody: document.getElementById('results-table-body'),
+            btnCopyTable: document.getElementById('btn-copy-table'),
+            btnCopyMarkdown: document.getElementById('btn-copy-markdown'),
+            btnExportJson: document.getElementById('btn-export-json'),
+            chkExcelIncludePage: document.getElementById('chk-excel-include-page'),
+            chkExcelSplitMonths: document.getElementById('chk-excel-split-months'),
+            btnExportExcel: document.getElementById('btn-export-excel'),
+            btnPrintTable: document.getElementById('btn-print-table'),
+            inspectorModal: document.getElementById('inspector-modal'),
+            inspectorPageBadge: document.getElementById('inspector-page-badge'),
+            inspectorRawText: document.getElementById('inspector-raw-text'),
+            btnCloseInspector: document.getElementById('btn-close-inspector'),
+            btnCloseInspectorFooter: document.getElementById('btn-close-inspector-footer'),
+            btnOpenDriveModal: document.getElementById('btn-open-drive-modal'),
+            driveSplitModal: document.getElementById('drive-split-modal'),
+            btnCloseDriveModal: document.getElementById('btn-close-drive-modal'),
+            btnCloseDriveFooter: document.getElementById('btn-close-drive-footer'),
+            driveFolderId: document.getElementById('drive-folder-id'),
+            driveFolderLink: document.getElementById('drive-folder-link'),
+            driveClientId: document.getElementById('drive-client-id'),
+            btnDriveConnect: document.getElementById('btn-drive-connect'),
+            driveAuthStatus: document.getElementById('drive-auth-status'),
+            driveAccessToken: document.getElementById('drive-access-token'),
+            mapInsuredField: document.getElementById('map-insured-field'),
+            mapPolicyField: document.getElementById('map-policy-field'),
+            mapRenewalField: document.getElementById('map-renewal-field'),
+            mapRiskField: document.getElementById('map-risk-field'),
+            driveDocCount: document.getElementById('drive-doc-count'),
+            drivePreviewTbody: document.getElementById('drive-preview-tbody'),
+            btnDownloadSplitLocal: document.getElementById('btn-download-split-local'),
+            btnUploadAllDrive: document.getElementById('btn-upload-all-drive')
+        };
+
+        /**
+         * Utility: Escape HTML safely
+         */
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /**
+         * Utility: Toast notification banner
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const styles = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                error: 'bg-rose-900 text-white border-rose-700',
+                warning: 'bg-amber-900 text-white border-amber-700',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                warning: 'fa-triangle-exclamation text-amber-400',
+                info: 'fa-circle-info text-indigo-400'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-medium transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} mt-0.5 text-sm"></i>
+                <span class="flex-1 leading-relaxed">${escapeHtml(message)}</span>
+            `;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3800);
+        }
+
+        /**
+         * Rename a column heading cleanly while preserving its underlying PDF match label
+         */
+        function renameColumnHeading(fieldId, newHeading, shouldReRenderTable = true) {
+            const trimmed = (newHeading || '').trim();
+            if (!trimmed) {
+                showToast('Column heading cannot be empty.', 'warning');
+                return false;
+            }
+            const field = state.fields.find(f => f.id === fieldId);
+            if (!field) return false;
+            if (field.label === trimmed) return true;
+
+            field.label = trimmed;
+            renderFieldsList();
+            if (shouldReRenderTable && state.extractedRows.length > 0) {
+                renderResultsTable();
+            }
+            showToast(`Updated column heading to "${trimmed}". Click "Set as Default" to keep permanently.`, 'success');
+            return true;
+        }
+
+        /**
+         * Render Configured Columns list
+         */
+        function renderFieldsList() {
+            els.fieldCount.textContent = state.fields.length;
+            if (state.fields.length === 0) {
+                els.fieldsList.innerHTML = `
+                    <div class="text-center py-6 px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
+                        No columns configured yet. Type an exact PDF label above and click <strong>Add</strong>.
+                    </div>
+                `;
+                return;
+            }
+
+            els.fieldsList.innerHTML = state.fields.map((field, index) => {
+                const isRenamed = field.pdfLabel && field.pdfLabel !== field.label;
+                return `
+                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white transition">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <span class="w-5 h-5 rounded-md bg-indigo-100 text-indigo-700 text-[11px] font-bold flex items-center justify-center shrink-0">${index + 1}</span>
+                            <div class="min-w-0 flex-1">
+                                <input type="text" data-action="edit-heading" data-id="${field.id}" value="${escapeHtml(field.label)}" title="Edit table column heading" class="w-full text-xs font-semibold text-slate-900 bg-transparent hover:bg-slate-100 focus:bg-white px-1.5 py-0.5 rounded-md border border-transparent focus:border-indigo-400 focus:outline-none">
+                                ${isRenamed ? `<div class="text-[10px] text-slate-400 px-1.5 truncate">PDF Label: <code>${escapeHtml(field.pdfLabel)}</code></div>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <select data-action="change-position" data-id="${field.id}" class="text-[11px] px-2 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500" title="Value position or formula rule">
+                                <option value="below" ${field.position === 'below' ? 'selected' : ''}>↓ Line Below</option>
+                                <option value="same_line" ${field.position === 'same_line' ? 'selected' : ''}>→ Same Line</option>
+                                <option value="auto" ${field.position === 'auto' ? 'selected' : ''}>Auto</option>
+                                <option value="regex" ${field.position === 'regex' ? 'selected' : ''}>Regex</option>
+                                <option value="formula_net_premium" ${field.position === 'formula_net_premium' ? 'selected' : ''}>ƒx Total Due × 0.9955</option>
+                                <option value="formula_rate_applied" ${field.position === 'formula_rate_applied' ? 'selected' : ''}>ƒx Net Prem ÷ Sum Ins (%)</option>
+                            </select>
+
+                            ${field.position === 'regex' ? `
+                                <input type="text" data-action="edit-regex" data-id="${field.id}" value="${escapeHtml(field.customRegex || '')}" placeholder="Regex (group 1)" class="w-28 text-[11px] font-mono px-2 py-1 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                            ` : ''}
+
+                            <button type="button" data-action="move-up" data-index="${index}" ${index === 0 ? 'disabled' : ''} class="w-6 h-6 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-600 text-[11px] flex items-center justify-center cursor-pointer" title="Move column left">
+                                <i class="fa-solid fa-arrow-up"></i>
+                            </button>
+                            <button type="button" data-action="move-down" data-index="${index}" ${index === state.fields.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-600 text-[11px] flex items-center justify-center cursor-pointer" title="Move column right">
+                                <i class="fa-solid fa-arrow-down"></i>
+                            </button>
+                            <button type="button" data-action="remove" data-id="${field.id}" class="w-6 h-6 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] flex items-center justify-center cursor-pointer" title="Remove column">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Parse numeric value from formatted currency/number strings (e.g., "KES 3,450,000.00" -> 3450000)
+         */
+        function parseNumericValue(val) {
+            if (val === null || val === undefined) return NaN;
+            const cleaned = String(val).replace(/[^0-9.\-]/g, '');
+            if (!cleaned || cleaned === '-' || cleaned === '.') return NaN;
+            const num = parseFloat(cleaned);
+            return isNaN(num) ? NaN : num;
+        }
+
+        /**
+         * Parse a multi-page PDF ArrayBuffer into structured pages with spatial lines
+         */
+        async function parsePdfArrayBuffer(arrayBuffer, fileName) {
+            if (typeof pdfjsLib === 'undefined') {
+                throw new Error('PDF.js library failed to load.');
+            }
+            state.fileName = fileName;
+            state.pdfBytes = arrayBuffer.slice(0);
+
+            const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+            const pdf = await loadingTask.promise;
+            const parsedPages = [];
+
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const textContent = await page.getTextContent();
+
+                // Group text items into visual lines by Y coordinate (within 4pt tolerance)
+                const lineBuckets = [];
+                for (const item of textContent.items) {
+                    if (!item.str || !item.str.trim()) continue;
+                    const x = item.transform[4];
+                    const y = item.transform[5];
+                    let bucket = lineBuckets.find(b => Math.abs(b.y - y) <= 4.5);
+                    if (!bucket) {
+                        bucket = { y, items: [] };
+                        lineBuckets.push(bucket);
+                    }
+                    bucket.items.push({ str: item.str.trim(), x, y });
+                }
+
+                // Sort lines top-to-bottom (descending Y in PDF coordinates) and left-to-right (ascending X)
+                lineBuckets.sort((a, b) => b.y - a.y);
+                const lines = lineBuckets.map(bucket => {
+                    bucket.items.sort((a, b) => a.x - b.x);
+                    const segments = [];
+                    let currentSeg = null;
+                    for (const it of bucket.items) {
+                        if (!currentSeg) {
+                            currentSeg = { text: it.str, x: it.x };
+                        } else if (it.x - (currentSeg.x + currentSeg.text.length * 4.5) > 18) {
+                            segments.push(currentSeg);
+                            currentSeg = { text: it.str, x: it.x };
+                        } else {
+                            currentSeg.text += ' ' + it.str;
+                        }
+                    }
+                    if (currentSeg) segments.push(currentSeg);
+                    return {
+                        y: bucket.y,
+                        text: segments.map(s => s.text).join('   '),
+                        segments
+                    };
+                });
+
+                parsedPages.push({
+                    pageNumber: pageNum,
+                    lines,
+                    text: lines.map(l => l.text).join('\n')
+                });
+            }
+
+            state.pages = parsedPages;
+            els.dropZoneTitle.textContent = fileName;
+            els.dropZoneSubtitle.textContent = `${parsedPages.length} page${parsedPages.length === 1 ? '' : 's'} ready for extraction`;
+            els.pdfPageBadge.textContent = `${parsedPages.length} Pages Loaded`;
+            els.pdfPageBadge.classList.remove('hidden');
+            getTargetPages();
+        }
+
+        /**
+         * Filter pages based on Odd/Even parity, Page Range, and Required Keyword
+         */
+        function getTargetPages() {
+            if (!state.pages.length) {
+                els.matchedPagesBadge.classList.add('hidden');
+                return [];
+            }
+            const parity = els.pageParityFilter.value;
+            const rangeRaw = els.pageRangeInput.value.trim();
+            const keyword = els.requiredKeywordInput.value.trim().toLowerCase();
+
+            let allowedSet = null;
+            if (rangeRaw) {
+                allowedSet = new Set();
+                rangeRaw.split(',').forEach(part => {
+                    const trimmed = part.trim();
+                    if (trimmed.includes('-')) {
+                        const [startStr, endStr] = trimmed.split('-');
+                        const s = parseInt(startStr, 10);
+                        const e = parseInt(endStr, 10);
+                        if (!isNaN(s) && !isNaN(e)) {
+                            for (let p = Math.min(s, e); p <= Math.max(s, e); p++) allowedSet.add(p);
+                        }
+                    } else {
+                        const n = parseInt(trimmed, 10);
+                        if (!isNaN(n)) allowedSet.add(n);
+                    }
+                });
+            }
+
+            const matched = state.pages.filter(p => {
+                if (parity === 'odd' && p.pageNumber % 2 === 0) return false;
+                if (parity === 'even' && p.pageNumber % 2 !== 0) return false;
+                if (allowedSet && !allowedSet.has(p.pageNumber)) return false;
+                if (keyword && !p.text.toLowerCase().includes(keyword)) return false;
+                return true;
+            });
+
+            els.matchedPagesBadge.textContent = `${matched.length} of ${state.pages.length} pages matched`;
+            els.matchedPagesBadge.classList.remove('hidden');
+            return matched;
+        }
+
+        /**
+         * Helper: Check if an extracted value represents zero (e.g. "0.00", "$0.00", "KES 0.00", "0")
+         */
+        function isZeroAmountValue(val) {
+            if (!val) return false;
+            const trimmed = String(val).trim();
+            if (!/\d/.test(trimmed)) return false;
+            const num = parseNumericValue(trimmed);
+            return !isNaN(num) && num === 0;
+        }
+
+        /**
+         * Extract a single configured field from a PDF page using spatial & label-value rules
+         */
+        function extractFieldFromPageRule(pageObj, field) {
+            const searchLabel = (field.pdfLabel || field.label || '').trim();
+            if (!searchLabel) return '';
+
+            if (field.position === 'regex' && field.customRegex) {
+                try {
+                    const rx = new RegExp(field.customRegex, 'im');
+                    const m = pageObj.text.match(rx);
+                    return m ? (m[1] || m[0] || '').trim() : '';
+                } catch (e) {
+                    return '';
+                }
+            }
+
+            const escapedLabel = searchLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const labelRegex = new RegExp(escapedLabel + '\\s*:?\\s*(.*)$', 'i');
+            const isSumOrLimitField = /sum\s*insured|limit\s*of\s*liability/i.test(searchLabel) || /sum\s*insured|limit\s*of\s*liability/i.test(field.label || '');
+
+            for (let i = 0; i < pageObj.lines.length; i++) {
+                const line = pageObj.lines[i];
+
+                // Check individual spatial segments first
+                for (let sIdx = 0; sIdx < line.segments.length; sIdx++) {
+                    const seg = line.segments[sIdx];
+                    const segMatch = seg.text.match(labelRegex);
+                    if (segMatch) {
+                        const inlineAfter = (segMatch[1] || '').trim();
+                        const rightSeg = line.segments[sIdx + 1] ? line.segments[sIdx + 1].text.trim() : '';
+                        const sameLineVal = inlineAfter || rightSeg;
+
+                        // Helper to find closest aligned value on a given line index
+                        const getBelowLineVal = (targetLineIdx) => {
+                            if (targetLineIdx >= pageObj.lines.length) return '';
+                            const nextLine = pageObj.lines[targetLineIdx];
+                            if (!nextLine.segments.length) return '';
+                            let bestSeg = nextLine.segments[0];
+                            let bestDist = Math.abs(bestSeg.x - seg.x);
+                            for (const cand of nextLine.segments) {
+                                const d = Math.abs(cand.x - seg.x);
+                                if (d < bestDist) {
+                                    bestDist = d;
+                                    bestSeg = cand;
+                                }
+                            }
+                            return bestDist <= 140 ? bestSeg.text.trim() : nextLine.segments[0].text.trim();
+                        };
+
+                        let extracted = '';
+                        let usedLineIdx = i;
+
+                        if (field.position === 'same_line') {
+                            extracted = sameLineVal;
+                        } else if (field.position === 'below') {
+                            extracted = getBelowLineVal(i + 1);
+                            usedLineIdx = i + 1;
+                        } else {
+                            // auto: prefer same-line value if available, otherwise line below
+                            if (sameLineVal) {
+                                extracted = sameLineVal;
+                            } else {
+                                extracted = getBelowLineVal(i + 1);
+                                usedLineIdx = i + 1;
+                            }
+                        }
+
+                        // If Sum Insured / Limit of Liability evaluates to 0.00, pick value in the next line below
+                        if ((isSumOrLimitField || field.type === 'currency') && isZeroAmountValue(extracted)) {
+                            const nextBelow = getBelowLineVal(usedLineIdx + 1);
+                            if (nextBelow) return nextBelow;
+                        }
+
+                        if (extracted) return extracted;
+                    }
+                }
+            }
+
+            // Fallback full-text regex match
+            const fallbackMatch = pageObj.text.match(new RegExp(escapedLabel + '\\s*:?\\s*([^\\n]+)', 'i'));
+            if (fallbackMatch && fallbackMatch[1]) {
+                return fallbackMatch[1].trim();
+            }
+            return '';
+        }
+
+        /**
+         * Optional Gemini AI extraction for unstructured PDF pages
+         */
+        async function extractPageWithGemini(pageObj, apiKey) {
+            const fieldDescriptions = state.fields
+                .filter(f => f.position !== 'formula_net_premium' && f.position !== 'formula_rate_applied')
+                .map(f => `"${f.id}": "${f.pdfLabel || f.label}"`)
+                .join(', ');
+
+            const prompt = `Extract the following fields from this PDF page text into a flat JSON object with keys { ${fieldDescriptions} }. Return ONLY valid JSON with string values (use "" if missing).\n\nPage Text:\n${pageObj.text}`;
+
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    generationConfig: { responseMimeType: 'application/json' }
+                })
+            });
+
+            if (!res.ok) {
+                throw new Error(`Gemini API HTTP ${res.status}`);
+            }
+            const json = await res.json();
+            const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+            return JSON.parse(rawText);
+        }
+
+        /**
+         * Parse common date formats (DD/MM/YYYY, YYYY-MM-DD, DD-MMM-YYYY, Month DD, YYYY) into Date object
+         */
+        function parseFlexibleDate(str) {
+            if (!str) return null;
+            const clean = String(str).trim();
+
+            // DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
+            const dmy = clean.match(/\b(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})\b/);
+            if (dmy) {
+                const day = parseInt(dmy[1], 10);
+                const month = parseInt(dmy[2], 10) - 1;
+                const year = parseInt(dmy[3], 10);
+                const d = new Date(year, month, day);
+                if (!isNaN(d.getTime())) return d;
+            }
+
+            // YYYY-MM-DD or YYYY/MM/DD
+            const ymd = clean.match(/\b(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})\b/);
+            if (ymd) {
+                const d = new Date(parseInt(ymd[1], 10), parseInt(ymd[2], 10) - 1, parseInt(ymd[3], 10));
+                if (!isNaN(d.getTime())) return d;
+            }
+
+            // Textual months e.g. 14 Aug 2027 or August 14, 2027
+            const parsed = Date.parse(clean);
+            if (!isNaN(parsed)) {
+                return new Date(parsed);
+            }
+            return null;
+        }
+
+        /**
+         * Detect chronological timestamp for a row from date fields or page text
+         */
+        function detectRowTimestamp(rowData, pageText = '') {
+            for (const f of state.fields) {
+                if (f.type === 'date' || /date|renewal|effective|expiry/i.test(f.label)) {
+                    const d = parseFlexibleDate(rowData[f.id]);
+                    if (d) return d.getTime();
+                }
+            }
+            for (const f of state.fields) {
+                const d = parseFlexibleDate(rowData[f.id]);
+                if (d) return d.getTime();
+            }
+            if (pageText) {
+                const dateMatch = pageText.match(/(?:Renewal|Effective|Expiry)?\s*Date\s*:?\s*(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{4}|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})/i);
+                if (dateMatch && dateMatch[1]) {
+                    const d = parseFlexibleDate(dateMatch[1]);
+                    if (d) return d.getTime();
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Compute derived formula columns for a single extracted row:
+         * - Premium Net of Levies = Total Amount Due * 0.9955 (0 decimals, thousand separator)
+         * - Rate Applied = (Premium Net of Levies / Sum Insured/Limit of Liability) * 100 (percentage to 2 decimals)
+         */
+        function computeDerivedFormulaColumns(rowData, pageText = '') {
+            const totalDueField = state.fields.find(f =>
+                /total\s*amount\s*due/i.test(f.label) || /total\s*amount\s*due/i.test(f.pdfLabel || '')
+            );
+            const sumInsuredField = state.fields.find(f =>
+                /sum\s*insured|limit\s*of\s*liability/i.test(f.label) || /sum\s*insured|limit\s*of\s*liability/i.test(f.pdfLabel || '')
+            );
+            const netPremField = state.fields.find(f =>
+                f.position === 'formula_net_premium' ||
+                /premium\s*net\s*of\s*levies/i.test(f.label) ||
+                /premium\s*net\s*of\s*levies/i.test(f.pdfLabel || '')
+            );
+            const rateAppliedField = state.fields.find(f =>
+                f.position === 'formula_rate_applied' ||
+                /rate\s*applied/i.test(f.label) ||
+                /rate\s*applied/i.test(f.pdfLabel || '')
+            );
+
+            // Resolve Total Amount Due (from configured column or fallback scan on page text)
+            let totalDueNum = totalDueField ? parseNumericValue(rowData[totalDueField.id]) : NaN;
+            if (isNaN(totalDueNum) && pageText) {
+                const m = pageText.match(/Total\s*Amount\s*Due\s*:?\s*(?:[A-Z]{2,4}\s*)?([0-9,]+(?:\.[0-9]+)?)/i);
+                if (m && m[1]) totalDueNum = parseNumericValue(m[1]);
+            }
+
+            // 1. Compute Premium Net of Levies = Total Amount Due * 0.9955 (0 decimals + thousand separator)
+            let netPremNum = NaN;
+            if (!isNaN(totalDueNum)) {
+                netPremNum = totalDueNum * 0.9955;
+                if (netPremField) {
+                    rowData[netPremField.id] = Math.round(netPremNum).toLocaleString('en-US', {
+                        minimumFractionDigits: 0,
+                        maximumFractionDigits: 0
+                    });
+                }
+            } else if (netPremField) {
+                netPremNum = parseNumericValue(rowData[netPremField.id]);
+            }
+
+            // 2. Compute Rate Applied = (Premium Net of Levies / Sum Insured/Limit of Liability) as % to 2 decimals
+            if (rateAppliedField) {
+                const sumInsuredNum = sumInsuredField ? parseNumericValue(rowData[sumInsuredField.id]) : NaN;
+                const effectiveNetPrem = !isNaN(netPremNum) ? netPremNum : (netPremField ? parseNumericValue(rowData[netPremField.id]) : NaN);
+
+                if (!isNaN(effectiveNetPrem) && !isNaN(sumInsuredNum) && sumInsuredNum !== 0) {
+                    const ratePct = (effectiveNetPrem / sumInsuredNum) * 100;
+                    rowData[rateAppliedField.id] = `${ratePct.toFixed(2)}%`;
+                } else {
+                    rowData[rateAppliedField.id] = '';
+                }
+            }
+        }
+
+        /**
+         * Main Extraction Workflow
+         */
+        async function runExtraction() {
+            if (!state.pages.length) {
+                showToast('Please upload a PDF document or click "Load Sample Multi-Page PDF" first.', 'warning');
+                return;
+            }
+            if (!state.fields.length) {
+                showToast('Please configure at least one column header before extracting.', 'warning');
+                return;
+            }
+
+            const targetPages = getTargetPages();
+            if (!targetPages.length) {
+                showToast('No pages matched your Target Pages filter criteria.', 'warning');
+                return;
+            }
+
+            const mode = els.extractionModeSelect.value;
+            const apiKey = els.geminiApiKey.value.trim();
+            if (mode === 'ai' && !apiKey) {
+                showToast('Please enter your Gemini API key or switch to Smart Label-Value Rules.', 'warning');
+                return;
+            }
+
+            els.btnExtract.disabled = true;
+            els.btnExtract.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Extracting ${targetPages.length} Pages...</span>`;
+
+            try {
+                const rows = [];
+                for (const pageObj of targetPages) {
+                    let rowData = {};
+                    if (mode === 'ai') {
+                        rowData = await extractPageWithGemini(pageObj, apiKey);
+                    } else {
+                        for (const field of state.fields) {
+                            if (field.position === 'formula_net_premium' || field.position === 'formula_rate_applied') {
+                                rowData[field.id] = '';
+                            } else {
+                                rowData[field.id] = extractFieldFromPageRule(pageObj, field);
+                            }
+                        }
+                    }
+
+                    // Calculate derived formula columns (Premium Net of Levies & Rate Applied)
+                    computeDerivedFormulaColumns(rowData, pageObj.text);
+
+                    const timestamp = detectRowTimestamp(rowData, pageObj.text);
+                    rows.push({
+                        pageNumber: pageObj.pageNumber,
+                        timestamp,
+                        data: rowData
+                    });
+                }
+
+                // Sort rows chronologically
+                const sortOrder = els.sortOrderSelect.value;
+                rows.sort((a, b) => {
+                    if (sortOrder === 'page') return a.pageNumber - b.pageNumber;
+                    const tA = a.timestamp !== null ? a.timestamp : (sortOrder === 'asc' ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER);
+                    const tB = b.timestamp !== null ? b.timestamp : (sortOrder === 'asc' ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER);
+                    if (tA === tB) return a.pageNumber - b.pageNumber;
+                    return sortOrder === 'asc' ? tA - tB : tB - tA;
+                });
+
+                state.extractedRows = rows;
+                renderResultsTable();
+                showToast(`Extracted ${rows.length} chronological record${rows.length === 1 ? '' : 's'} from ${state.fileName}.`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast(`Extraction failed: ${err.message}`, 'error');
+            } finally {
+                els.btnExtract.disabled = false;
+                els.btnExtract.innerHTML = `<i class="fa-solid fa-bolt"></i> <span>Extract Chronological Table</span>`;
+            }
+        }
+
+        /**
+         * Get filtered rows based on search query
+         */
+        function getFilteredRows() {
+            const q = state.searchQuery.trim().toLowerCase();
+            if (!q) return state.extractedRows;
+            return state.extractedRows.filter(row => {
+                if (`page ${row.pageNumber}`.includes(q) || String(row.pageNumber) === q) return true;
+                return state.fields.some(f => String(row.data[f.id] || '').toLowerCase().includes(q));
+            });
+        }
+
+        /**
+         * Render Extracted Chronological Results Table
+         */
+        function renderResultsTable() {
+            // Render table headers using current configured column headings
+            const headerCells = [
+                `<th class="py-3 px-4 w-24 whitespace-nowrap">PDF Page</th>`,
+                ...state.fields.map(f => `
+                    <th class="py-3 px-4 min-w-[150px]">
+                        <input type="text" data-action="table-edit-heading" data-id="${f.id}" value="${escapeHtml(f.label)}" title="Click to rename column heading" class="w-full bg-transparent hover:bg-slate-200/70 focus:bg-white text-xs font-semibold text-slate-700 uppercase tracking-wider px-1.5 py-1 rounded-md border border-transparent focus:border-indigo-400 focus:outline-none">
+                    </th>
+                `)
+            ];
+            els.resultsTableHead.innerHTML = headerCells.join('');
+
+            const filteredRows = getFilteredRows();
+            els.rowCountBadge.textContent = `${filteredRows.length} row${filteredRows.length === 1 ? '' : 's'}`;
+
+            if (filteredRows.length === 0) {
+                els.resultsTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="${state.fields.length + 1}" class="py-16 px-4 text-center">
+                            <div class="max-w-md mx-auto space-y-3">
+                                <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+                                    <i class="fa-solid fa-table-list text-xl"></i>
+                                </div>
+                                <h3 class="text-sm font-semibold text-slate-800">${state.extractedRows.length ? 'No Matching Rows Found' : 'No Extracted Data Yet'}</h3>
+                                <p class="text-xs text-slate-500 leading-relaxed">
+                                    ${state.extractedRows.length ? 'Try clearing your row search filter above.' : 'Upload a multi-page PDF document (or click <strong>Load Sample Multi-Page PDF</strong> in the top bar) to extract fields into chronological rows.'}
+                                </p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            els.resultsSubtitle.textContent = `Showing ${filteredRows.length} extracted record${filteredRows.length === 1 ? '' : 's'} from "${state.fileName}" (${els.sortOrderSelect.options[els.sortOrderSelect.selectedIndex].text}). Click any cell to edit inline.`;
+
+            els.resultsTableBody.innerHTML = filteredRows.map(row => {
+                const actualRowIdx = state.extractedRows.indexOf(row);
+                const cells = state.fields.map(f => {
+                    const val = row.data[f.id] || '';
+                    return `
+                        <td contenteditable="true" data-action="edit-cell" data-row-idx="${actualRowIdx}" data-field-id="${f.id}" class="py-3 px-4 text-xs sm:text-sm text-slate-800 focus:bg-indigo-50/60 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 whitespace-pre-wrap">${escapeHtml(val)}</td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr class="hover:bg-slate-50/90 transition">
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <button type="button" data-action="inspect-page" data-page="${row.pageNumber}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition cursor-pointer" title="Inspect raw text from PDF Page ${row.pageNumber}">
+                                <i class="fa-regular fa-file-lines"></i> Pg ${row.pageNumber}
+                            </button>
+                        </td>
+                        ${cells}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Build 2D matrix for Clipboard & Excel Exports
+         */
+        function getExportMatrix(includePageCol = true, rowsSubset = getFilteredRows()) {
+            const headers = [
+                ...(includePageCol ? ['PDF Page'] : []),
+                ...state.fields.map(f => f.label)
+            ];
+            const dataRows = rowsSubset.map(row => [
+                ...(includePageCol ? [`Page ${row.pageNumber}`] : []),
+                ...state.fields.map(f => row.data[f.id] || '')
+            ]);
+            return [headers, ...dataRows];
+        }
+
+        /**
+         * Copy text to clipboard safely inside sandboxed iframes
+         */
+        function copyTextToClipboard(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (e) {
+                showToast('Unable to copy to clipboard.', 'error');
+            } finally {
+                document.body.removeChild(ta);
+            }
+        }
+
+        function copyTableTsv() {
+            const rows = getFilteredRows();
+            if (!rows.length) return showToast('No rows available to copy.', 'warning');
+            const matrix = getExportMatrix(true, rows);
+            const tsv = matrix.map(r => r.map(c => String(c).replace(/\t|\n/g, ' ')).join('\t')).join('\n');
+            copyTextToClipboard(tsv, 'Copied formatted table to clipboard (ready to paste into Excel/Docs).');
+        }
+
+        function copyTableMarkdown() {
+            const rows = getFilteredRows();
+            if (!rows.length) return showToast('No rows available to copy.', 'warning');
+            const matrix = getExportMatrix(true, rows);
+            const headerLine = '| ' + matrix[0].join(' | ') + ' |';
+            const sepLine = '| ' + matrix[0].map(() => '---').join(' | ') + ' |';
+            const bodyLines = matrix.slice(1).map(r => '| ' + r.map(c => String(c).replace(/\|/g, '\\|').replace(/\n/g, ' ')).join(' | ') + ' |');
+            copyTextToClipboard([headerLine, sepLine, ...bodyLines].join('\n'), 'Copied Markdown table to clipboard.');
+        }
+
+        function downloadJson() {
+            const rows = getFilteredRows();
+            if (!rows.length) return showToast('No rows available to export.', 'warning');
+            const payload = rows.map(r => {
+                const obj = { pdfPage: r.pageNumber };
+                state.fields.forEach(f => {
+                    obj[f.label] = r.data[f.id] || '';
+                });
+                return obj;
+            });
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${(state.fileName || 'extracted_data').replace(/\.pdf$/i, '')}_chronological.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Downloaded JSON export.', 'success');
+        }
+
+        /**
+         * Build Worksheet with auto-fitted column widths
+         */
+        function buildAutoSizedSheet(matrix) {
+            const ws = XLSX.utils.aoa_to_sheet(matrix);
+            const colWidths = matrix[0].map((_, colIdx) => {
+                let maxLen = 12;
+                for (const row of matrix) {
+                    const cellLen = String(row[colIdx] || '').length;
+                    if (cellLen + 4 > maxLen) maxLen = Math.min(cellLen + 4, 55);
+                }
+                return { wch: maxLen };
+            });
+            ws['!cols'] = colWidths;
+            return ws;
+        }
+
+        /**
+         * Download Excel (.xlsx) workbook, dividing into monthly sheets when dates span multiple months
+         */
+        function exportToExcel() {
+            const rows = getFilteredRows();
+            if (!rows.length) return showToast('No extracted rows available to export to Excel.', 'warning');
+            if (typeof XLSX === 'undefined') return showToast('Excel export library failed to load.', 'error');
+
+            const includePageCol = els.chkExcelIncludePage.checked;
+            const splitMonths = els.chkExcelSplitMonths.checked;
+            const wb = XLSX.utils.book_new();
+
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const monthGroups = new Map();
+
+            rows.forEach(row => {
+                let key = 'Undated';
+                let sortKey = Number.MAX_SAFE_INTEGER;
+                if (row.timestamp !== null && !isNaN(row.timestamp)) {
+                    const d = new Date(row.timestamp);
+                    key = `${monthNames[d.getMonth()]} ${d.getFullYear()}`;
+                    sortKey = d.getFullYear() * 100 + d.getMonth();
+                }
+                if (!monthGroups.has(key)) {
+                    monthGroups.set(key, { sortKey, rows: [] });
+                }
+                monthGroups.get(key).rows.push(row);
+            });
+
+            const sortedMonthEntries = Array.from(monthGroups.entries()).sort((a, b) => a[1].sortKey - b[1].sortKey);
+
+            if (splitMonths && sortedMonthEntries.length > 1) {
+                for (const [sheetName, group] of sortedMonthEntries) {
+                    const safeSheetName = sheetName.replace(/[\\/?*\[\]:]/g, '').slice(0, 31);
+                    const ws = buildAutoSizedSheet(getExportMatrix(includePageCol, group.rows));
+                    XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
+                }
+                const allWs = buildAutoSizedSheet(getExportMatrix(includePageCol, rows));
+                XLSX.utils.book_append_sheet(wb, allWs, 'All Months');
+                showToast(`Downloaded Excel workbook with ${sortedMonthEntries.length} monthly sheets + All Months summary.`, 'success');
+            } else {
+                const singleSheetName = sortedMonthEntries.length === 1 && sortedMonthEntries[0][0] !== 'Undated'
+                    ? sortedMonthEntries[0][0]
+                    : 'Extracted Records';
+                const ws = buildAutoSizedSheet(getExportMatrix(includePageCol, rows));
+                XLSX.utils.book_append_sheet(wb, ws, singleSheetName);
+                showToast('Downloaded Excel (.xlsx) workbook.', 'success');
+            }
+
+            const outName = `${(state.fileName || 'DocuChronicle_Export').replace(/\.pdf$/i, '')}_Chronological.xlsx`;
+            XLSX.writeFile(wb, outName);
+        }
+
+        /**
+         * Generate and load an in-browser 5-page sample insurance renewal PDF
+         */
+        async function generateAndLoadSamplePdf() {
+            if (typeof window.jspdf === 'undefined') {
+                showToast('Sample PDF generator failed to load.', 'error');
+                return;
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+
+            const samplePages = [
+                {
+                    date: '14/08/2027',
+                    policy: 'POL-KE-2027-8841',
+                    product: 'MOTOR PRIVATE COMPREHENSIVE',
+                    coverType: 'COMPREHENSIVE',
+                    insured: 'JOHN DOE',
+                    agency: 'APEX RISK BROKERS LTD',
+                    sumInsured: '0.00\nKES 3,450,000.00',
+                    totalAmountDue: 'KES 128,450.00',
+                    riskId: 'KEA 001A'
+                },
+                {
+                    date: '03/02/2027',
+                    policy: 'POL-KE-2027-1029',
+                    product: 'MOTOR COMMERCIAL GENERAL CARTAGE',
+                    coverType: 'COMPREHENSIVE',
+                    insured: 'SAVANNAH LOGISTICS LTD',
+                    agency: 'HORIZON INSURANCE AGENCY',
+                    sumInsured: 'KES 12,800,000.00',
+                    totalAmountDue: 'KES 512,300.00',
+                    riskId: 'KDG 492Z'
+                },
+                {
+                    date: '22/11/2027',
+                    policy: 'POL-KE-2027-9310',
+                    product: 'DOMESTIC PACKAGE',
+                    coverType: 'ALL RISKS & BUILDING',
+                    insured: 'MARY WANJIKU KAMAU',
+                    agency: 'PRIME SHIELD CONSULTANTS',
+                    sumInsured: 'KES 2,150,000.00',
+                    totalAmountDue: 'KES 18,900.00',
+                    riskId: 'KCA 718M'
+                },
+                {
+                    date: '14/08/2027',
+                    policy: 'POL-KE-2027-8841',
+                    product: 'MOTOR PRIVATE COMPREHENSIVE',
+                    coverType: 'COMPREHENSIVE',
+                    insured: 'JOHN DOE',
+                    agency: 'APEX RISK BROKERS LTD',
+                    sumInsured: 'KES 3,450,000.00',
+                    totalAmountDue: 'KES 128,450.00',
+                    riskId: 'KEA 001A'
+                },
+                {
+                    date: '19/05/2027',
+                    policy: 'POL-KE-2027-5520',
+                    product: 'FIRE & PERILS INDUSTRIAL',
+                    coverType: 'MATERIAL DAMAGE',
+                    insured: 'TAITA HILLS ECO LODGE',
+                    agency: 'COASTAL COVER BROKERS',
+                    sumInsured: 'KES 48,500,000.00',
+                    totalAmountDue: 'KES 245,000.00',
+                    riskId: 'KDB 904X'
+                }
+            ];
+
+            samplePages.forEach((item, index) => {
+                if (index > 0) doc.addPage();
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(15);
+                doc.text('MOTOR & GENERAL INSURANCE POLICY SCHEDULE', 50, 65);
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(10);
+                doc.text(`Document Page ${index + 1} of ${samplePages.length}`, 450, 65);
+
+                doc.setDrawColor(180);
+                doc.line(50, 80, 545, 80);
+
+                // Same-line fields
+                doc.setFont('helvetica', 'bold');
+                doc.text('POLICY NO.:', 50, 115);
+                doc.setFont('helvetica', 'normal');
+                doc.text(item.policy, 145, 115);
+
+                doc.setFont('helvetica', 'bold');
+                doc.text('Renewal Date:', 330, 115);
+                doc.setFont('helvetica', 'normal');
+                doc.text(item.date, 420, 115);
+
+                doc.setFont('helvetica', 'bold');
+                doc.text('PRODUCT:', 50, 138);
+                doc.setFont('helvetica', 'normal');
+                doc.text(item.product, 145, 138);
+
+                doc.setFont('helvetica', 'bold');
+                doc.text('Risk Id:', 330, 138);
+                doc.setFont('helvetica', 'normal');
+                doc.text(item.riskId, 420, 138);
+
+                doc.setFont('helvetica', 'bold');
+                doc.text('Cover Type:', 50, 160);
+                doc.setFont('helvetica', 'normal');
+                doc.text(item.coverType, 145, 160);
+
+                doc.setFont('helvetica', 'bold');
+                doc.text('Total Amount Due:', 330, 160);
+                doc.setFont('helvetica', 'normal');
+                doc.text(item.totalAmountDue, 435, 160);
+                doc.text(item.agency, 50, 267);
+
+                doc.setFont('helvetica', 'bold');
+                doc.text('Sum Insured/Limit of Liability', 50, 302);
+                doc.setFont('helvetica', 'normal');
+                const sumLines = item.sumInsured.split('\n');
+                sumLines.forEach((sl, sIdx) => {
+                    doc.text(sl, 50, 319 + (sIdx * 16));
+                });
+            });
+
+            if (state.fields.length === 0) {
+                state.fields = getDefaultConfiguredColumns();
+            }
+            renderFieldsList();
+
+            const arrayBuffer = doc.output('arraybuffer');
+            await parsePdfArrayBuffer(arrayBuffer, 'Sample_Renewal_Schedule_2027.pdf');
+            await runExtraction();
+        }
+
+        /**
+         * Split & Save Individual PDFs to Google Drive Logic
+         */
+        function populateSplitColumnSelectors() {
+            const optionsHtml = [
+                `<option value="__auto__">Auto-detect from PDF text</option>`,
+                ...state.fields.map(f => `<option value="${f.id}">${escapeHtml(f.label)}</option>`)
+            ].join('');
+
+            [els.mapInsuredField, els.mapPolicyField, els.mapRenewalField, els.mapRiskField].forEach(sel => {
+                sel.innerHTML = optionsHtml;
+            });
+
+            const findFieldId = (regex) => {
+                const match = state.fields.find(f => regex.test(f.label) || regex.test(f.pdfLabel || ''));
+                return match ? match.id : '__auto__';
+            };
+
+            els.mapInsuredField.value = findFieldId(/insured/i);
+            els.mapPolicyField.value = findFieldId(/policy/i);
+            els.mapRenewalField.value = findFieldId(/renewal|effective|date/i);
+            els.mapRiskField.value = findFieldId(/risk|reg|vehicle/i);
+        }
+
+        function sanitizeFileNamePart(str) {
+            return (str || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
+        }
+
+        function buildSplitDocumentsList() {
+            const groups = new Map();
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+            const insuredFieldId = els.mapInsuredField.value;
+            const policyFieldId = els.mapPolicyField.value;
+            const renewalFieldId = els.mapRenewalField.value;
+            const riskFieldId = els.mapRiskField.value;
+
+            for (const row of state.extractedRows) {
+                const pageObj = state.pages.find(p => p.pageNumber === row.pageNumber);
+                const pageText = pageObj ? pageObj.text : '';
+
+                const insuredVal = (insuredFieldId !== '__auto__' ? row.data[insuredFieldId] : '') || 'UNKNOWN INSURED';
+                const policyVal = (policyFieldId !== '__auto__' ? row.data[policyFieldId] : '') || `PAGE-${row.pageNumber}`;
+
+                let renewalRaw = renewalFieldId !== '__auto__' ? (row.data[renewalFieldId] || '') : '';
+                if (!renewalRaw && pageText) {
+                    const m = pageText.match(/(?:Renewal|Effective|Expiry)\s*Date\s*:?\s*([^\n]+)/i);
+                    if (m) renewalRaw = m[1].trim();
+                }
+
+                let yearStr = String(new Date().getFullYear());
+                let monthFolder = 'Undated';
+                const parsedRenewal = parseFlexibleDate(renewalRaw);
+                if (parsedRenewal) {
+                    yearStr = String(parsedRenewal.getFullYear());
+                    monthFolder = `${monthNames[parsedRenewal.getMonth()]} ${parsedRenewal.getFullYear()}`;
+                } else if (row.timestamp !== null) {
+                    const dt = new Date(row.timestamp);
+                    yearStr = String(dt.getFullYear());
+                    monthFolder = `${monthNames[dt.getMonth()]} ${dt.getFullYear()}`;
+                } else {
+                    const yrMatch = pageText.match(/\b(20\d{2})\b/);
+                    if (yrMatch) yearStr = yrMatch[1];
+                }
+
+                let riskVal = riskFieldId !== '__auto__' ? (row.data[riskFieldId] || '') : '';
+                if (!riskVal && pageText) {
+                    const rm = pageText.match(/Risk\s*Id\s*:?\s*([^\n]+)/i);
+                    if (rm) riskVal = rm[1].trim();
+                }
+
+                const uniqueKey = `${insuredVal.trim().toUpperCase()}||${policyVal.trim().toUpperCase()}`;
+                if (!groups.has(uniqueKey)) {
+                    const cleanRisk = sanitizeFileNamePart(riskVal);
+                    const cleanInsured = sanitizeFileNamePart(insuredVal).toUpperCase();
+                    const middlePart = cleanRisk ? `${cleanRisk} ${cleanInsured}` : cleanInsured;
+                    const generatedName = `${yearStr} Renewal Notice-${middlePart}.pdf`;
+
+                    groups.set(uniqueKey, {
+                        uniqueKey,
+                        insured: insuredVal.trim(),
+                        policy: policyVal.trim(),
+                        monthFolder: sanitizeFileNamePart(monthFolder) || 'Undated',
+                        pages: [],
+                        fileName: generatedName,
+                        status: 'Ready'
+                    });
+                }
+                groups.get(uniqueKey).pages.push(row.pageNumber);
+            }
+
+            state.splitDocuments = Array.from(groups.values());
+            els.driveDocCount.textContent = state.splitDocuments.length;
+            renderSplitDocumentsTable();
+        }
+
+        function renderSplitDocumentsTable() {
+            if (!state.splitDocuments.length) {
+                els.drivePreviewTbody.innerHTML = `
+                    <tr><td colspan="5" class="py-6 px-4 text-center text-slate-500">No documents grouped yet.</td></tr>
+                `;
+                return;
+            }
+
+            els.drivePreviewTbody.innerHTML = state.splitDocuments.map((docItem, idx) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3 font-medium text-slate-700 whitespace-nowrap">
+                        Pg ${docItem.pages.join(', ')}
+                    </td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+                            <i class="fa-regular fa-folder text-[10px]"></i> ${escapeHtml(docItem.monthFolder)}
+                        </span>
+                    </td>
+                    <td class="py-2.5 px-3 text-slate-700">
+                        <div class="font-semibold text-slate-900">${escapeHtml(docItem.insured)}</div>
+                        <div class="text-[11px] text-slate-500 font-mono">${escapeHtml(docItem.policy)}</div>
+                    </td>
+                    <td class="py-2.5 px-3">
+                        <input type="text" data-action="edit-split-filename" data-idx="${idx}" value="${escapeHtml(docItem.fileName)}" class="w-full px-2.5 py-1 text-xs font-mono rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-1 focus:ring-blue-500">
+                    </td>
+                    <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${docItem.status === 'Uploaded' ? 'bg-emerald-100 text-emerald-800' : docItem.status.startsWith('Error') ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'}">
+                            ${escapeHtml(docItem.status)}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function createSingleSplitPdfBytes(pageNumbers) {
+            if (!state.pdfBytes || typeof PDFLib === 'undefined') {
+                throw new Error('Original PDF bytes or pdf-lib not available.');
+            }
+            const srcDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
+            const newDoc = await PDFLib.PDFDocument.create();
+            const indices = pageNumbers.map(p => p - 1).filter(idx => idx >= 0 && idx < srcDoc.getPageCount());
+            const copiedPages = await newDoc.copyPages(srcDoc, indices);
+            copiedPages.forEach(p => newDoc.addPage(p));
+            return await newDoc.save();
+        }
+
+        async function downloadAllSplitPdfsLocally() {
+            if (!state.splitDocuments.length) return;
+            if (typeof JSZip === 'undefined') {
+                showToast('ZIP packaging library failed to load.', 'error');
+                return;
+            }
+
+            els.btnDownloadSplitLocal.disabled = true;
+            els.btnDownloadSplitLocal.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-indigo-600"></i> <span>Creating ZIP Archive...</span>`;
+
+            try {
+                const zip = new JSZip();
+                const uniqueFolders = new Set();
+                const allFolder = zip.folder('All Split PDFs');
+
+                for (const docItem of state.splitDocuments) {
+                    const bytes = await createSingleSplitPdfBytes(docItem.pages);
+                    const folderName = sanitizeFileNamePart(docItem.monthFolder) || 'Undated';
+                    const fileName = docItem.fileName.endsWith('.pdf') ? docItem.fileName : `${docItem.fileName}.pdf`;
+
+                    uniqueFolders.add(folderName);
+                    zip.folder(folderName).file(fileName, bytes);
+                    allFolder.file(fileName, bytes);
+                }
+
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                const url = URL.createObjectURL(zipBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${(state.fileName || 'Renewal_Notices').replace(/\.pdf$/i, '')}_Split_By_Month.zip`;
+                a.click();
+                URL.revokeObjectURL(url);
+
+                showToast(`Downloaded ZIP with ${uniqueFolders.size} monthly sub-folder(s) plus "All Split PDFs" folder (${state.splitDocuments.length} PDFs).`, 'success');
+            } catch (err) {
+                showToast(`Failed to create ZIP archive: ${err.message}`, 'error');
+            } finally {
+                els.btnDownloadSplitLocal.disabled = false;
+                els.btnDownloadSplitLocal.innerHTML = `<i class="fa-solid fa-file-zipper text-indigo-600"></i> Download Split PDFs (.zip by Month)`;
+            }
+        }
+
+        function connectGoogleDriveOAuth() {
+            const clientId = els.driveClientId.value.trim();
+            if (!clientId) {
+                showToast('Please paste your Google OAuth Client ID first (or enter a Bearer token below).', 'warning');
+                return;
+            }
+            if (!window.google || !google.accounts || !google.accounts.oauth2) {
+                showToast('Google Identity Services script is still loading. Try again in a moment.', 'warning');
+                return;
+            }
+
+            const tokenClient = google.accounts.oauth2.initTokenClient({
+                client_id: clientId,
+                scope: 'https://www.googleapis.com/auth/drive.file',
+                callback: (tokenResponse) => {
+                    if (tokenResponse && tokenResponse.access_token) {
+                        state.driveAccessToken = tokenResponse.access_token;
+                        els.driveAccessToken.value = tokenResponse.access_token;
+                        els.driveAuthStatus.textContent = 'Connected';
+                        showToast('Connected to Google Drive successfully!', 'success');
+                    } else {
+                        showToast('Google sign-in did not return an access token.', 'error');
+                    }
+                }
+            });
+            tokenClient.requestAccessToken({ prompt: 'consent' });
+        }
+
+        async function uploadAllSplitDocumentsToDrive() {
+            const token = els.driveAccessToken.value.trim() || state.driveAccessToken;
+            const folderId = els.driveFolderId.value.trim();
+
+            if (!token) {
+                showToast('Please click "Connect Drive" or paste a Google OAuth Bearer Access Token first.', 'warning');
+                return;
+            }
+            if (!folderId) {
+                showToast('Please specify the target Google Drive Folder ID.', 'warning');
+                return;
+            }
+
+            els.btnUploadAllDrive.disabled = true;
+            els.btnUploadAllDrive.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> <span>Uploading...</span>`;
+
+            let uploadedCount = 0;
+            for (const docItem of state.splitDocuments) {
+                try {
+                    docItem.status = 'Uploading...';
+                    renderSplitDocumentsTable();
+
+                    const pdfBytes = await createSingleSplitPdfBytes(docItem.pages);
+                    const fileName = docItem.fileName.endsWith('.pdf') ? docItem.fileName : `${docItem.fileName}.pdf`;
+
+                    const metadata = {
+                        name: fileName,
+                        mimeType: 'application/pdf',
+                        parents: [folderId]
+                    };
+
+                    const boundary = '-------314159265358979323846';
+                    const delimiter = `\r\n--${boundary}\r\n`;
+                    const closeDelim = `\r\n--${boundary}--`;
+
+                    const metadataPart = `${delimiter}Content-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}`;
+                    const mediaHeader = `${delimiter}Content-Type: application/pdf\r\n\r\n`;
+
+                    const enc = new TextEncoder();
+                    const part1 = enc.encode(metadataPart + mediaHeader);
+                    const part2 = new Uint8Array(pdfBytes);
+                    const part3 = enc.encode(closeDelim);
+
+                    const body = new Uint8Array(part1.length + part2.length + part3.length);
+                    body.set(part1, 0);
+                    body.set(part2, part1.length);
+                    body.set(part3, part1.length + part2.length);
+
+                    const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'Content-Type': `multipart/related; boundary="${boundary}"`
+                        },
+                        body
+                    });
+
+                    if (!res.ok) {
+                        const errJson = await res.json().catch(() => ({}));
+                        throw new Error(errJson?.error?.message || `HTTP ${res.status}`);
+                    }
+
+                    docItem.status = 'Uploaded';
+                    uploadedCount++;
+                } catch (err) {
+                    docItem.status = `Error: ${err.message}`;
+                }
+                renderSplitDocumentsTable();
+            }
+
+            els.btnUploadAllDrive.disabled = false;
+            els.btnUploadAllDrive.innerHTML = `<i class="fa-brands fa-google-drive"></i> <span>Upload All to Google Drive Folder</span>`;
+            showToast(`Uploaded ${uploadedCount} of ${state.splitDocuments.length} PDF(s) to Google Drive.`, uploadedCount === state.splitDocuments.length ? 'success' : 'warning');
+        }
+
+        /**
+         * Event Listeners Wiring
+         */
+        // File Drop & Browse
+        els.dropZone.addEventListener('click', () => els.fileInput.click());
+
+        els.dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            els.dropZone.classList.add('border-indigo-500', 'bg-indigo-50/50');
+        });
+
+        els.dropZone.addEventListener('dragleave', () => {
+            els.dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+        });
+
+        els.dropZone.addEventListener('drop', async (e) => {
+            e.preventDefault();
+            els.dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/50');
+            const file = e.dataTransfer?.files?.[0];
+            if (!file) return;
+            if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+                showToast('Please drop a valid .pdf file.', 'warning');
+                return;
+            }
+            try {
+                const buf = await file.arrayBuffer();
+                await parsePdfArrayBuffer(buf, file.name);
+                showToast(`Loaded "${file.name}" (${state.pages.length} pages).`, 'success');
+            } catch (err) {
+                showToast(`Failed to read PDF: ${err.message}`, 'error');
+            }
+        });
+
+        els.fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                const buf = await file.arrayBuffer();
+                await parsePdfArrayBuffer(buf, file.name);
+                showToast(`Loaded "${file.name}" (${state.pages.length} pages).`, 'success');
+            } catch (err) {
+                showToast(`Failed to read PDF: ${err.message}`, 'error');
+            }
+        });
+
+        // Target Pages Live Badge Updates
+        [els.pageParityFilter, els.pageRangeInput, els.requiredKeywordInput].forEach(el => {
+            el.addEventListener('input', getTargetPages);
+            el.addEventListener('change', getTargetPages);
+        });
+
+        // Extraction Mode Toggle
+        els.extractionModeSelect.addEventListener('change', () => {
+            if (els.extractionModeSelect.value === 'ai') {
+                els.aiKeyPanel.classList.remove('hidden');
+            } else {
+                els.aiKeyPanel.classList.add('hidden');
+            }
+        });
+
+        // Sort Order Live Re-sort
+        // Auto-suggest "Line Below Label" or formula presets when typing field names
+        els.newFieldLabel.addEventListener('input', () => {
+            const val = els.newFieldLabel.value.trim().toLowerCase();
+            if (/premium\s*net\s*of\s*levies/.test(val)) {
+                els.newFieldType.value = 'formula';
+                els.newFieldPosition.value = 'formula_net_premium';
+            } else if (/rate\s*applied/.test(val)) {
+                els.newFieldType.value = 'formula';
+                els.newFieldPosition.value = 'formula_rate_applied';
+            } else if (/\b(insured|agency|sum\s*insured|limit\s*of\s*liability)\b/.test(val)) {
+                els.newFieldPosition.value = 'below';
+            }
+        });
+
+        // Add New Configured Column
+        els.addFieldForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const label = els.newFieldLabel.value.trim();
+            if (!label) {
+                showToast('Please enter an exact PDF label to add as a column.', 'warning');
+                return;
+            }
+            state.fields.push({
+                id: 'f_' + Date.now(),
+                label,
+                pdfLabel: label,
+                type: els.newFieldType.value,
+                position: els.newFieldPosition.value,
+                customRegex: ''
+            });
+            els.newFieldLabel.value = '';
+            renderFieldsList();
+            if (state.extractedRows.length > 0) renderResultsTable();
+            showToast(`Added column "${label}". Click "Set as Default" to save permanently.`, 'success');
+        });
+
+        // Save current configured columns as the user's new default
+        if (els.btnSetDefaultColumns) {
+            els.btnSetDefaultColumns.addEventListener('click', saveColumnsAsDefault);
+        }
+
+        // Restore Configured Columns to saved/factory defaults
+        if (els.btnRestoreDefaultColumns) {
+            els.btnRestoreDefaultColumns.addEventListener('click', () => {
+                try {
+                    localStorage.removeItem(DEFAULT_COLUMNS_STORAGE_KEY);
+                } catch (e) {}
+                state.fields = getFactoryConfiguredColumns();
+                renderFieldsList();
+                if (state.extractedRows.length > 0) {
+                    runExtraction();
+                } else {
+                    renderResultsTable();
+                }
+                showToast('Restored default configured column headers.', 'info');
+            });
+        }
+
+        // Field List Actions (Reorder, Remove)
+        els.fieldsList.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const action = btn.dataset.action;
+
+            if (action === 'remove') {
+                const id = btn.dataset.id;
+                state.fields = state.fields.filter(f => f.id !== id);
+                renderFieldsList();
+                if (state.extractedRows.length > 0) renderResultsTable();
+            } else if (action === 'move-up') {
+                const idx = parseInt(btn.dataset.index, 10);
+                if (idx > 0) {
+                    const temp = state.fields[idx - 1];
+                    state.fields[idx - 1] = state.fields[idx];
+                    state.fields[idx] = temp;
+                    renderFieldsList();
+                    if (state.extractedRows.length > 0) renderResultsTable();
+                }
+            } else if (action === 'move-down') {
+                const idx = parseInt(btn.dataset.index, 10);
+                if (idx < state.fields.length - 1) {
+                    const temp = state.fields[idx + 1];
+                    state.fields[idx + 1] = state.fields[idx];
+                    state.fields[idx] = temp;
+                    renderFieldsList();
+                    if (state.extractedRows.length > 0) renderResultsTable();
+                }
+            }
+        });
+
+        els.fieldsList.addEventListener('change', (e) => {
+            const select = e.target.closest('select[data-action="change-position"]');
+            if (select) {
+                const field = state.fields.find(f => f.id === select.dataset.id);
+                if (field) {
+                    field.position = select.value;
+                    renderFieldsList();
+                    if (state.pages.length > 0) runExtraction();
+                }
+                return;
+            }
+
+            const headingInput = e.target.closest('input[data-action="edit-heading"]');
+            if (headingInput) {
+                const renamed = renameColumnHeading(headingInput.dataset.id, headingInput.value, true);
+                if (!renamed) renderFieldsList();
+            }
+        });
+
+        els.fieldsList.addEventListener('input', (e) => {
+            const input = e.target.closest('input[data-action="edit-regex"]');
+            if (!input) return;
+            const field = state.fields.find(f => f.id === input.dataset.id);
+            if (field) {
+                field.customRegex = input.value;
+            }
+        });
+
+        // Table Header Inline Heading Editing
+        els.resultsTableHead.addEventListener('change', (e) => {
+            const input = e.target.closest('input[data-action="table-edit-heading"]');
+            if (!input) return;
+            const renamed = renameColumnHeading(input.dataset.id, input.value, true);
+            if (!renamed) renderResultsTable();
+        });
+
+        // Table Cell Inline Editing & Page Inspector Trigger
+        els.resultsTableBody.addEventListener('click', (e) => {
+            const inspectBtn = e.target.closest('button[data-action="inspect-page"]');
+            if (inspectBtn) {
+                const pageNum = parseInt(inspectBtn.dataset.page, 10);
+                const pageObj = state.pages.find(p => p.pageNumber === pageNum);
+                if (pageObj) {
+                    els.inspectorPageBadge.textContent = `Page ${pageNum}`;
+                    els.inspectorRawText.textContent = pageObj.text || '(No text layer found on this page)';
+                    els.inspectorModal.classList.remove('hidden');
+                    els.inspectorModal.classList.add('flex');
+                }
+            }
+        });
+
+        els.resultsTableBody.addEventListener('blur', (e) => {
+            const cell = e.target.closest('[data-action="edit-cell"]');
+            if (!cell) return;
+            const rowIdx = parseInt(cell.dataset.rowIdx, 10);
+            const fieldId = cell.dataset.fieldId;
+            if (!isNaN(rowIdx) && state.extractedRows[rowIdx]) {
+                state.extractedRows[rowIdx].data[fieldId] = cell.textContent.trim();
+                const editedField = state.fields.find(f => f.id === fieldId);
+                if (editedField && editedField.position !== 'formula_net_premium' && editedField.position !== 'formula_rate_applied') {
+                    const pageObj = state.pages.find(p => p.pageNumber === state.extractedRows[rowIdx].pageNumber);
+                    computeDerivedFormulaColumns(state.extractedRows[rowIdx].data, pageObj ? pageObj.text : '');
+                    renderResultsTable();
+                }
+            }
+        }, true);
+
+        // Inspector Modal Close
+        [els.btnCloseInspector, els.btnCloseInspectorFooter].forEach(btn => {
+            btn.addEventListener('click', () => {
+                els.inspectorModal.classList.add('hidden');
+                els.inspectorModal.classList.remove('flex');
+            });
+        });
+
+        // Toolbar Actions
+        els.btnExtract.addEventListener('click', runExtraction);
+        els.btnLoadSample.addEventListener('click', generateAndLoadSamplePdf);
+
+        els.btnResetAll.addEventListener('click', () => {
+            state.fileName = '';
+            state.pdfBytes = null;
+            state.pages = [];
+            state.extractedRows = [];
+            state.searchQuery = '';
+            els.fileInput.value = '';
+            els.dropZoneTitle.textContent = 'Drop your multi-page PDF here';
+            els.dropZoneSubtitle.textContent = 'or click to browse a .pdf file (processed 100% locally in browser)';
+            els.pdfPageBadge.classList.add('hidden');
+            els.matchedPagesBadge.classList.add('hidden');
+            els.tableSearchInput.value = '';
+            renderResultsTable();
+            showToast('Workspace reset (your configured column headers were preserved).', 'info');
+        });
+
+        els.tableSearchInput.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            renderResultsTable();
+        });
+
+        els.btnCopyTable.addEventListener('click', copyTableTsv);
+        els.btnCopyMarkdown.addEventListener('click', copyTableMarkdown);
+        els.btnExportJson.addEventListener('click', downloadJson);
+        els.btnExportExcel.addEventListener('click', exportToExcel);
+        els.btnPrintTable.addEventListener('click', () => window.print());
+
+        // Split & Save to Google Drive Modal Wiring
+        els.btnOpenDriveModal.addEventListener('click', () => {
+            if (state.extractedRows.length === 0) {
+                showToast('Extract rows from your PDF first before splitting individual documents.', 'warning');
+                return;
+            }
+            populateSplitColumnSelectors();
+            buildSplitDocumentsList();
+            els.driveSplitModal.classList.remove('hidden');
+            els.driveSplitModal.classList.add('flex');
+        });
+
+        [els.btnCloseDriveModal, els.btnCloseDriveFooter].forEach(btn => {
+            btn.addEventListener('click', () => {
+                els.driveSplitModal.classList.add('hidden');
+                els.driveSplitModal.classList.remove('flex');
+            });
+        });
+
+        els.driveFolderId.addEventListener('input', () => {
+            const id = els.driveFolderId.value.trim();
+            els.driveFolderLink.href = `https://drive.google.com/drive/folders/${encodeURIComponent(id)}`;
+        });
+
+        [els.mapInsuredField, els.mapPolicyField, els.mapRenewalField, els.mapRiskField].forEach(sel => {
+            sel.addEventListener('change', buildSplitDocumentsList);
+        });
+
+        els.drivePreviewTbody.addEventListener('input', (e) => {
+            const input = e.target.closest('input[data-action="edit-split-filename"]');
+            if (!input) return;
+            const idx = parseInt(input.dataset.idx, 10);
+            if (!isNaN(idx) && state.splitDocuments[idx]) {
+                state.splitDocuments[idx].fileName = input.value;
+            }
+        });
+
+        els.btnDriveConnect.addEventListener('click', connectGoogleDriveOAuth);
+        els.btnDownloadSplitLocal.addEventListener('click', downloadAllSplitPdfsLocally);
+        els.btnUploadAllDrive.addEventListener('click', uploadAllSplitDocumentsToDrive);
+
+        // Initial Render
+        renderFieldsList();
+        renderResultsTable();
+    </script>
 </body>
 </html>
